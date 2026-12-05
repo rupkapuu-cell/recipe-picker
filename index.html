@@ -1,0 +1,2040 @@
+<!DOCTYPE html>
+<html lang="en" data-build="1">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Recipe Picker: decide what to cook with the ingredients you already have.">
+  <meta name="theme-color" content="#3d6b47">
+  <title>Recipe Picker: cook with what you have</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Recipes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <style>
+/* Recipe Picker: herbs, cream and citrus. */
+:root {
+  --cream: #f8f3e8;
+  --cream-deep: #f0e8d6;
+  --paper: #fffdf8;
+  --ink: #26281f;
+  --ink-soft: #5b5d50;
+  --herb: #3d6b47;
+  --herb-deep: #2c5135;
+  --herb-tint: #e4ecdf;
+  --sage: #a8bd9f;
+  --citrus: #e59a2f;
+  --citrus-tint: #fbecd2;
+  --citrus-ink: #8a5310;
+  --line: #e2d9c5;
+  --danger: #a8432f;
+  --focus: #1f5fbf;
+  --radius: 14px;
+  --radius-sm: 9px;
+  --shadow: 0 1px 2px rgba(38, 40, 31, .06), 0 6px 20px rgba(38, 40, 31, .06);
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 1rem;
+  line-height: 1.55;
+  color: var(--ink);
+  background: var(--cream);
+}
+
+h1, h2, h3 { font-family: var(--serif); font-weight: 600; line-height: 1.15; margin: 0; }
+p { margin: 0; }
+ul, ol { margin: 0; padding: 0; }
+button, input, select { font: inherit; color: inherit; }
+
+/* Focus: always visible for keyboard users */
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem; top: -3rem;
+  background: var(--ink); color: var(--paper);
+  padding: .5rem .9rem; border-radius: var(--radius-sm);
+  z-index: 100;
+}
+.skip-link:focus { top: 1rem; }
+
+/* Masthead */
+.masthead { border-bottom: 1px solid var(--line); background: var(--paper); }
+.masthead-inner {
+  max-width: 1200px; margin: 0 auto;
+  padding: .9rem 1.25rem;
+  display: flex; align-items: baseline; justify-content: space-between; gap: 1rem;
+}
+.brand { font-family: var(--serif); font-size: 1.3rem; font-weight: 600; color: var(--herb-deep); }
+.brand-mark { margin-right: .15rem; }
+.tagline { font-size: .85rem; color: var(--ink-soft); letter-spacing: .04em; text-transform: uppercase; }
+
+/* Layout */
+.layout {
+  max-width: 1200px; margin: 0 auto;
+  padding: 1.5rem 1.25rem 3rem;
+  display: grid;
+  gap: 1.75rem;
+}
+@media (min-width: 900px) {
+  .layout { grid-template-columns: minmax(320px, 400px) 1fr; align-items: start; gap: 2.5rem; padding-top: 2.25rem; }
+  .search-panel { position: sticky; top: 1.5rem; }
+}
+
+/* Search panel */
+.search-panel {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  box-shadow: var(--shadow);
+  display: grid; gap: 1.25rem;
+}
+.eyebrow { color: var(--citrus-ink); font-size: .8rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; margin-bottom: -.75rem; }
+.search-panel h1 { font-size: clamp(1.9rem, 4vw, 2.4rem); color: var(--herb-deep); }
+.lede { color: var(--ink-soft); margin-top: -.5rem; }
+
+.field-label { display: block; font-family: var(--sans); font-size: .9rem; font-weight: 600; margin-bottom: .4rem; }
+.optional, .count { font-weight: 400; color: var(--ink-soft); }
+.hint { font-size: .85rem; color: var(--ink-soft); }
+
+.input-row { display: flex; gap: .5rem; margin-bottom: .4rem; }
+input[type="text"], select {
+  width: 100%;
+  min-height: 44px;
+  padding: .6rem .8rem;
+  background: #fff;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+input[type="text"]:hover, select:hover { border-color: var(--sage); }
+input[type="text"]:focus-visible, select:focus-visible { border-color: var(--focus); outline-offset: 1px; }
+input[type="text"]::placeholder { color: #8d8d80; }
+
+/* Buttons */
+.btn {
+  min-height: 44px;
+  padding: .6rem 1.1rem;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid transparent;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-primary { background: var(--herb); color: #fff; }
+.btn-primary:hover { background: var(--herb-deep); }
+.btn-secondary { background: var(--herb-tint); color: var(--herb-deep); border-color: #cddbc6; }
+.btn-secondary:hover { background: #d6e3cf; }
+.btn-ghost { background: transparent; color: var(--herb-deep); border-color: var(--line); }
+.btn-ghost:hover { background: var(--cream); }
+.btn-block { width: 100%; font-size: 1.05rem; min-height: 50px; }
+.btn-link { background: none; border: 0; padding: 0; color: var(--herb-deep); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; font-weight: 600; }
+
+/* Ingredient chips */
+.chips, .suggestions { list-style: none; display: flex; flex-wrap: wrap; gap: .45rem; }
+.chip {
+  display: inline-flex; align-items: center; gap: .25rem;
+  background: var(--herb-tint);
+  color: var(--herb-deep);
+  border-radius: 999px;
+  padding: .3rem .35rem .3rem .8rem;
+  font-weight: 500;
+}
+.chip-remove {
+  width: 28px; height: 28px;
+  display: inline-grid; place-items: center;
+  border: 0; border-radius: 50%;
+  background: transparent; color: var(--herb-deep);
+  cursor: pointer; font-size: 1.1rem; line-height: 1;
+}
+.chip-remove:hover { background: rgba(61, 107, 71, .15); }
+
+.quick-add { margin-top: .75rem; display: grid; gap: .4rem; }
+.suggestion {
+  min-height: 34px;
+  border: 1.5px dashed var(--sage);
+  background: transparent;
+  color: var(--ink-soft);
+  border-radius: 999px;
+  padding: .2rem .75rem;
+  cursor: pointer;
+  font-size: .9rem;
+}
+.suggestion:hover { border-style: solid; color: var(--herb-deep); background: var(--herb-tint); }
+
+/* Filters */
+.filters { border: 0; padding: 0; margin: 0; min-width: 0; }
+.filters legend { padding: 0; }
+.filter-grid { display: grid; gap: .75rem; grid-template-columns: 1fr; }
+@media (min-width: 520px) and (max-width: 899px) { .filter-grid { grid-template-columns: repeat(3, 1fr); } }
+.field label { display: block; font-size: .85rem; color: var(--ink-soft); margin-bottom: .25rem; }
+
+/* Results */
+.results-panel { min-width: 0; outline: none; }
+.tabs {
+  display: flex; gap: .25rem;
+  border-bottom: 1.5px solid var(--line);
+  margin-bottom: 1.25rem;
+}
+.tab {
+  min-height: 44px;
+  background: none; border: 0;
+  padding: .55rem 1rem;
+  font-weight: 600; color: var(--ink-soft);
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1.5px;
+  cursor: pointer;
+}
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { color: var(--herb-deep); border-bottom-color: var(--citrus); }
+.tab-count:not(:empty) {
+  display: inline-block; min-width: 1.5rem;
+  padding: 0 .4rem; margin-left: .2rem;
+  border-radius: 999px;
+  background: var(--cream-deep); color: var(--ink-soft);
+  font-size: .8rem; text-align: center;
+}
+.tab[aria-selected="true"] .tab-count { background: var(--citrus-tint); color: var(--citrus-ink); }
+
+.results-summary { color: var(--ink-soft); margin-bottom: 1rem; font-size: .95rem; }
+
+.notice {
+  background: var(--citrus-tint); color: var(--citrus-ink);
+  border-radius: var(--radius-sm);
+  padding: .6rem .9rem; margin-bottom: 1rem; font-size: .9rem;
+}
+
+.card-grid {
+  list-style: none;
+  display: grid; gap: 1.1rem;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+
+.card {
+  position: relative;
+  height: 100%;
+  display: flex; flex-direction: column;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  transition: border-color .15s ease;
+}
+.card:hover { border-color: var(--sage); }
+.card:focus-within { border-color: var(--focus); }
+
+/* Food visual: an illustrated plate per recipe */
+.visual {
+  --h: 30;
+  position: relative;
+  display: grid; place-items: center;
+  background:
+    radial-gradient(circle at 50% 55%, rgba(255,255,255,.9) 0 30%, rgba(255,255,255,.55) 31% 38%, transparent 39%),
+    radial-gradient(circle at 15% 20%, hsl(calc(var(--h) + 20) 70% 92%) 0 18%, transparent 19%),
+    radial-gradient(circle at 88% 85%, hsl(calc(var(--h) - 15) 60% 86%) 0 22%, transparent 23%),
+    linear-gradient(135deg, hsl(var(--h) 65% 88%), hsl(calc(var(--h) + 25) 55% 80%));
+}
+.card .visual { aspect-ratio: 16 / 9; }
+.visual-emoji { font-size: 3.2rem; line-height: 1; filter: drop-shadow(0 4px 6px rgba(0,0,0,.12)); }
+
+.card-body { padding: 1rem 1.1rem 1.15rem; display: flex; flex-direction: column; gap: .6rem; flex: 1; }
+.card-meta { display: flex; flex-wrap: wrap; gap: .35rem .9rem; font-size: .85rem; color: var(--ink-soft); }
+.card-title { font-size: 1.3rem; padding-right: 2.5rem; }
+.card-title-btn {
+  background: none; border: 0; padding: 0; text-align: left;
+  font: inherit; color: inherit; cursor: pointer;
+}
+/* Makes the whole card clickable while keeping one focusable control */
+.card-title-btn::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.card-title-btn:focus-visible { outline: none; }
+.card-title-btn:focus-visible::after { outline: 3px solid var(--focus); outline-offset: -3px; border-radius: var(--radius); }
+.card-title-btn:hover { color: var(--herb-deep); }
+.card-desc { color: var(--ink-soft); font-size: .95rem; }
+
+.tags { list-style: none; display: flex; flex-wrap: wrap; gap: .35rem; }
+.tag {
+  font-size: .75rem; font-weight: 600; letter-spacing: .02em;
+  padding: .15rem .55rem; border-radius: 999px;
+  background: var(--cream-deep); color: var(--ink-soft);
+}
+.tag-diet { background: var(--herb-tint); color: var(--herb-deep); }
+
+.match { margin-top: auto; padding-top: .35rem; display: grid; gap: .35rem; }
+.match-line { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; font-size: .9rem; }
+.match-line strong { color: var(--herb-deep); }
+.match-pct { color: var(--ink-soft); font-size: .85rem; }
+.meter { height: 7px; border-radius: 999px; background: var(--cream-deep); overflow: hidden; }
+.meter-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--sage), var(--herb)); }
+.missing { font-size: .88rem; color: var(--ink-soft); }
+.missing strong { color: var(--citrus-ink); font-weight: 600; }
+.complete { font-size: .88rem; color: var(--herb-deep); font-weight: 600; }
+
+.fav-btn {
+  position: absolute; top: .65rem; right: .65rem; z-index: 2;
+  width: 44px; height: 44px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgba(0,0,0,.06);
+  background: rgba(255, 253, 248, .94);
+  color: var(--ink-soft);
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0,0,0,.08);
+}
+.fav-btn svg { width: 22px; height: 22px; }
+.fav-btn:hover { color: var(--danger); }
+.fav-btn[aria-pressed="true"] { color: var(--danger); }
+.fav-btn[aria-pressed="true"] svg path { fill: currentColor; }
+
+/* Empty / loading / error states */
+.state {
+  background: var(--paper);
+  border: 1.5px dashed var(--line);
+  border-radius: var(--radius);
+  padding: 2.25rem 1.5rem;
+  text-align: center;
+  display: grid; gap: .75rem; justify-items: center;
+}
+.state-icon { font-size: 2.4rem; line-height: 1; }
+.state h2 { font-size: 1.45rem; color: var(--herb-deep); }
+.state p { color: var(--ink-soft); max-width: 46ch; }
+.state .tips { text-align: left; color: var(--ink-soft); padding-left: 1.2rem; max-width: 46ch; display: grid; gap: .2rem; }
+.state .suggestions { justify-content: center; }
+.state-error { border-color: #e7c2b9; }
+.state-error h2 { color: var(--danger); }
+
+.skeleton { pointer-events: none; }
+.skeleton .visual { background: var(--cream-deep); }
+.skeleton-line { height: .9rem; border-radius: 6px; background: var(--cream-deep); }
+.skeleton-line.w-60 { width: 60%; }
+.skeleton-line.w-80 { width: 80%; }
+.skeleton-line.w-40 { width: 40%; height: 1.3rem; }
+
+/* Recipe dialog */
+.recipe-dialog {
+  width: min(720px, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 20px 60px rgba(0,0,0,.25);
+}
+.recipe-dialog::backdrop { background: rgba(38, 40, 31, .5); }
+.dialog-visual { aspect-ratio: 21 / 8; }
+.dialog-visual .visual-emoji { font-size: 4rem; }
+.dialog-close {
+  position: absolute; top: .75rem; right: .75rem; z-index: 2;
+  width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: rgba(255, 253, 248, .94);
+  font-size: 1.5rem; line-height: 1; cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0,0,0,.12);
+}
+.dialog-body { padding: 1.5rem 1.5rem 2rem; display: grid; gap: 1.25rem; }
+.dialog-head { display: grid; gap: .5rem; }
+.dialog-head h2 { font-size: clamp(1.6rem, 4vw, 2.1rem); color: var(--herb-deep); }
+.dialog-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.dialog-actions .btn[aria-pressed="true"] { background: #f6e2dc; color: var(--danger); border-color: #ecc8bd; }
+
+.dialog-cols { display: grid; gap: 1.5rem; }
+@media (min-width: 640px) { .dialog-cols { grid-template-columns: 1fr 1.35fr; } }
+.dialog-cols h3 { font-size: 1.2rem; margin-bottom: .65rem; }
+
+.ing-list { list-style: none; display: grid; gap: .45rem; }
+.ing-item { display: grid; grid-template-columns: 1.4rem 1fr; gap: .4rem; align-items: start; font-size: .95rem; }
+.ing-mark { font-weight: 700; text-align: center; }
+.ing-have .ing-mark { color: var(--herb); }
+.ing-missing .ing-mark { color: var(--citrus); }
+.ing-staple .ing-mark { color: var(--sage); }
+.ing-name { font-weight: 600; }
+.ing-amount { color: var(--ink-soft); }
+.ing-status { font-size: .78rem; font-weight: 600; color: var(--citrus-ink); margin-left: .25rem; }
+.legend { font-size: .8rem; color: var(--ink-soft); margin-top: .75rem; }
+
+.steps { padding-left: 0; list-style: none; counter-reset: step; display: grid; gap: .9rem; }
+.steps li { counter-increment: step; display: grid; grid-template-columns: 2rem 1fr; gap: .6rem; }
+.steps li::before {
+  content: counter(step);
+  width: 2rem; height: 2rem; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--citrus-tint); color: var(--citrus-ink);
+  font-weight: 700; font-size: .9rem;
+}
+
+.site-footer { text-align: center; padding: 0 1.25rem 2rem; font-size: .85rem; color: var(--ink-soft); }
+
+@media (max-width: 520px) {
+  .masthead-inner { flex-direction: column; gap: .1rem; }
+  .search-panel { padding: 1.15rem; }
+  .dialog-body { padding: 1.15rem 1.15rem 1.5rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body>
+  <a class="skip-link" href="#results-region">Skip to recipes</a>
+
+  <header class="masthead">
+    <div class="masthead-inner">
+      <p class="brand"><span class="brand-mark" aria-hidden="true">🌿</span> Recipe Picker</p>
+      <p class="tagline">Cook with what you have</p>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="search-panel" aria-labelledby="search-heading">
+      <p class="eyebrow">Tonight's question</p>
+      <h1 id="search-heading">What's in your kitchen?</h1>
+      <p class="lede">Add the ingredients you have and we'll find recipes that use the most of them.</p>
+
+      <form id="ingredient-form" class="ingredient-form" novalidate>
+        <label for="ingredient-input" class="field-label">Add an ingredient</label>
+        <div class="input-row">
+          <input id="ingredient-input" name="ingredient" type="text" autocomplete="off"
+                 placeholder="e.g. eggs, spinach" aria-describedby="ingredient-hint" maxlength="120">
+          <button type="submit" class="btn btn-secondary">Add</button>
+        </div>
+        <p id="ingredient-hint" class="hint">Press Enter to add. Separate several with commas.</p>
+      </form>
+
+      <div class="pantry">
+        <h2 class="field-label" id="pantry-heading">Your ingredients <span id="pantry-count" class="count"></span></h2>
+        <ul id="ingredient-list" class="chips" aria-labelledby="pantry-heading"></ul>
+        <p id="pantry-empty" class="hint">Nothing added yet.</p>
+        <div id="quick-add" class="quick-add">
+          <p class="hint" id="quick-add-label">Quick add:</p>
+          <ul class="suggestions" aria-labelledby="quick-add-label"></ul>
+        </div>
+      </div>
+
+      <fieldset class="filters">
+        <legend class="field-label">Filters <span class="optional">optional</span></legend>
+        <div class="filter-grid">
+          <div class="field">
+            <label for="filter-time">Max cooking time</label>
+            <select id="filter-time" name="maxTime">
+              <option value="0">Any time</option>
+              <option value="10">10 minutes</option>
+              <option value="20">20 minutes</option>
+              <option value="30">30 minutes</option>
+              <option value="45">45 minutes</option>
+              <option value="60">1 hour</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-diet">Diet</label>
+            <select id="filter-diet" name="diet">
+              <option value="none">No preference</option>
+              <option value="vegetarian">Vegetarian</option>
+              <option value="vegan">Vegan</option>
+              <option value="gluten-free">Gluten-free</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-meal">Meal</label>
+            <select id="filter-meal" name="meal">
+              <option value="any">Any meal</option>
+              <option value="breakfast">Breakfast</option>
+              <option value="lunch">Lunch</option>
+              <option value="dinner">Dinner</option>
+              <option value="snack">Snack</option>
+            </select>
+          </div>
+        </div>
+      </fieldset>
+
+      <button id="search-btn" type="button" class="btn btn-primary btn-block">Find recipes</button>
+      <p id="live-status" class="visually-hidden" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="results-region" class="results-panel" aria-label="Recipes" tabindex="-1">
+      <div class="tabs" role="tablist" aria-label="Recipe lists">
+        <button id="tab-results" class="tab" role="tab" type="button" aria-selected="true" aria-controls="panel-results">
+          Results <span class="tab-count" id="results-count"></span>
+        </button>
+        <button id="tab-favorites" class="tab" role="tab" type="button" aria-selected="false" aria-controls="panel-favorites" tabindex="-1">
+          Saved <span class="tab-count" id="favorites-count"></span>
+        </button>
+      </div>
+      <p id="storage-notice" class="notice" hidden>
+        Your browser is blocking local storage, so saved recipes will only last until you close this tab.
+      </p>
+      <div id="panel-results" class="tab-panel" role="tabpanel" aria-labelledby="tab-results"></div>
+      <div id="panel-favorites" class="tab-panel" role="tabpanel" aria-labelledby="tab-favorites" hidden></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Salt, pepper, oil and water are treated as pantry staples and never counted as missing.</p>
+  </footer>
+
+  <dialog id="recipe-dialog" class="recipe-dialog" aria-labelledby="dialog-title">
+    <div id="dialog-content"></div>
+  </dialog>
+
+  <script>
+(() => {
+'use strict';
+// ---- src/data/recipes.js ----
+// Starter recipe collection.
+//
+// To add a recipe, append an object to RECIPES:
+//   id          unique, URL-safe string
+//   meals       any of: breakfast, lunch, dinner, snack
+//   diets       any of: vegetarian, vegan, gluten-free (vegan recipes list vegetarian too)
+//   time        total minutes
+//   ingredients ing(name, amount) for matchable items; staple(name, amount) for
+//               pantry basics (salt, oil, water…) that never count as missing.
+//               `name` is the generic item used for matching ("chicken", not
+//               "boneless chicken thighs"); put specifics in `amount`.
+//   emoji, hue  used for the card illustration
+
+const ing = (name, amount = '') => ({ name, amount });
+const staple = (name, amount = '') => ({ name, amount, staple: true });
+
+const RECIPES = [
+  {
+    id: 'shakshuka',
+    name: 'Shakshuka',
+    emoji: '🍳',
+    hue: 12,
+    description: 'Eggs gently poached in a smoky, spiced tomato and pepper sauce. One pan, lots of bread for dipping.',
+    time: 30,
+    servings: 2,
+    meals: ['breakfast', 'lunch'],
+    diets: ['vegetarian', 'gluten-free'],
+    ingredients: [
+      ing('egg', '4 large'),
+      ing('tomato', '1 can (400 g) crushed, or 4 fresh, chopped'),
+      ing('onion', '1, diced'),
+      ing('bell pepper', '1 red, sliced'),
+      ing('garlic', '3 cloves, sliced'),
+      ing('cumin', '1 tsp ground'),
+      ing('paprika', '1 tsp smoked'),
+      ing('cilantro', 'a handful, to finish'),
+      staple('olive oil', '2 tbsp'),
+      staple('salt', 'to taste'),
+    ],
+    steps: [
+      'Warm the olive oil in a wide pan over medium heat. Cook the onion and pepper for 6–8 minutes until soft.',
+      'Add the garlic, cumin and paprika and stir for 1 minute until fragrant.',
+      'Pour in the tomatoes, season with salt and simmer for 10 minutes until slightly thickened.',
+      'Make four small wells in the sauce and crack an egg into each.',
+      'Cover and cook on low for 5–7 minutes, until the whites are set but the yolks are still runny.',
+      'Scatter with cilantro and serve straight from the pan.',
+    ],
+  },
+  {
+    id: 'veggie-fried-rice',
+    name: 'Veggie Fried Rice',
+    emoji: '🍚',
+    hue: 42,
+    description: 'The best use for leftover rice: crisp grains, sweet peas and carrot, and a soft scramble of egg.',
+    time: 20,
+    servings: 2,
+    meals: ['lunch', 'dinner'],
+    diets: ['vegetarian'],
+    ingredients: [
+      ing('rice', '3 cups cooked, ideally day-old'),
+      ing('egg', '2'),
+      ing('peas', '½ cup frozen'),
+      ing('carrot', '1, finely diced'),
+      ing('green onion', '3, sliced'),
+      ing('garlic', '2 cloves, minced'),
+      ing('soy sauce', '2 tbsp'),
+      staple('vegetable oil', '2 tbsp'),
+    ],
+    steps: [
+      'Heat 1 tbsp oil in a large pan or wok over high heat. Scramble the eggs until just set, then move to a plate.',
+      'Add the remaining oil, then the carrot and garlic. Stir-fry for 2 minutes.',
+      'Add the rice, breaking up clumps, and fry for 3–4 minutes until it starts to crisp.',
+      'Stir in the peas, soy sauce and most of the green onion. Cook 2 more minutes.',
+      'Fold the egg back through and finish with the remaining green onion.',
+    ],
+  },
+  {
+    id: 'creamy-tomato-pasta',
+    name: 'Creamy Tomato Pasta',
+    emoji: '🍝',
+    hue: 4,
+    description: 'A silky, blush-pink sauce that comes together while the pasta boils. Weeknight comfort at its best.',
+    time: 25,
+    servings: 4,
+    meals: ['dinner'],
+    diets: ['vegetarian'],
+    ingredients: [
+      ing('pasta', '400 g, any shape'),
+      ing('tomato', '1 can (400 g) crushed'),
+      ing('onion', '1 small, finely chopped'),
+      ing('garlic', '3 cloves, minced'),
+      ing('cream', '½ cup heavy cream'),
+      ing('parmesan cheese', '½ cup grated'),
+      ing('basil', 'a handful of leaves'),
+      staple('olive oil', '2 tbsp'),
+      staple('salt', 'to taste'),
+    ],
+    steps: [
+      'Bring a large pot of salted water to the boil and cook the pasta until al dente. Save a cup of the cooking water.',
+      'Meanwhile, soften the onion in olive oil over medium heat for 5 minutes. Add the garlic for 1 minute.',
+      'Add the tomatoes and simmer for 10 minutes.',
+      'Stir in the cream and parmesan, then season with salt.',
+      'Toss the drained pasta in the sauce, loosening with a splash of pasta water.',
+      'Tear over the basil and serve.',
+    ],
+  },
+  {
+    id: 'chickpea-spinach-curry',
+    name: 'Chickpea & Spinach Curry',
+    emoji: '🍛',
+    hue: 38,
+    description: 'A gently spiced coconut curry made almost entirely from the pantry, with fresh spinach wilted in at the end.',
+    time: 30,
+    servings: 4,
+    meals: ['lunch', 'dinner'],
+    diets: ['vegetarian', 'vegan', 'gluten-free'],
+    ingredients: [
+      ing('chickpeas', '2 cans (400 g each), drained'),
+      ing('spinach', '4 big handfuls'),
+      ing('coconut milk', '1 can (400 ml)'),
+      ing('tomato', '1 can (400 g) chopped'),
+      ing('onion', '1, diced'),
+      ing('garlic', '3 cloves, minced'),
+      ing('ginger', '1 thumb, grated'),
+      ing('curry powder', '2 tbsp'),
+      ing('rice', 'to serve'),
+      staple('vegetable oil', '1 tbsp'),
+      staple('salt', 'to taste'),
+    ],
+    steps: [
+      'Cook the onion in oil over medium heat for 6 minutes until golden.',
+      'Add the garlic, ginger and curry powder and stir for 1 minute.',
+      'Add the tomatoes, coconut milk and chickpeas. Simmer for 15 minutes.',
+      'Stir in the spinach until wilted and season with salt.',
+      'Serve over rice.',
+    ],
+  },
+  {
+    id: 'overnight-oats',
+    name: 'Overnight Oats with Berries',
+    emoji: '🫐',
+    hue: 255,
+    description: 'Five minutes of prep the night before for a creamy, ready-to-go breakfast. Chilling time not included.',
+    time: 5,
+    servings: 1,
+    meals: ['breakfast'],
+    diets: ['vegetarian'],
+    ingredients: [
+      ing('oats', '½ cup rolled'),
+      ing('milk', '½ cup'),
+      ing('yogurt', '¼ cup'),
+      ing('chia seeds', '1 tbsp'),
+      ing('honey', '1 tsp'),
+      ing('berries', 'a handful, fresh or frozen'),
+    ],
+    steps: [
+      'Stir the oats, milk, yogurt, chia seeds and honey together in a jar.',
+      'Cover and refrigerate overnight, or for at least 4 hours.',
+      'In the morning, stir, loosen with a splash of milk if needed, and top with berries.',
+    ],
+  },
+  {
+    id: 'banana-pancakes',
+    name: 'Fluffy Banana Pancakes',
+    emoji: '🥞',
+    hue: 45,
+    description: 'Golden pancakes sweetened with ripe banana. A great way to use the spotty ones in the fruit bowl.',
+    time: 20,
+    servings: 3,
+    meals: ['breakfast'],
+    diets: ['vegetarian'],
+    ingredients: [
+      ing('flour', '1 cup all-purpose'),
+      ing('banana', '1 large, very ripe'),
+      ing('egg', '1'),
+      ing('milk', '¾ cup'),
+      ing('baking powder', '2 tsp'),
+      ing('butter', '2 tbsp, melted, plus extra for the pan'),
+      ing('maple syrup', 'to serve'),
+      staple('salt', 'a pinch'),
+    ],
+    steps: [
+      'Mash the banana in a bowl, then whisk in the egg, milk and melted butter.',
+      'Add the flour, baking powder and salt. Stir until just combined; a few lumps are fine.',
+      'Heat a lightly buttered pan over medium heat.',
+      'Pour in ¼ cup of batter per pancake. Flip when bubbles form on top, about 2 minutes, then cook 1 minute more.',
+      'Serve warm with maple syrup.',
+    ],
+  },
+  {
+    id: 'lemon-herb-chicken',
+    name: 'Lemon Herb Chicken & Potatoes',
+    emoji: '🍋',
+    hue: 52,
+    description: 'A one-tray roast with crisp-edged potatoes, juicy chicken and bright lemon. Minimal washing up.',
+    time: 45,
+    servings: 4,
+    meals: ['dinner'],
+    diets: ['gluten-free'],
+    ingredients: [
+      ing('chicken', '4 thighs, bone-in or boneless'),
+      ing('potato', '600 g, cut into chunks'),
+      ing('lemon', '1, zest and juice'),
+      ing('garlic', '4 cloves, smashed'),
+      ing('rosemary', '2 sprigs'),
+      staple('olive oil', '3 tbsp'),
+      staple('salt', 'to taste'),
+      staple('black pepper', 'to taste'),
+    ],
+    steps: [
+      'Heat the oven to 220 °C (425 °F).',
+      'Toss the potatoes, garlic and rosemary with 2 tbsp olive oil, salt and pepper on a large tray.',
+      'Rub the chicken with the remaining oil, lemon zest, salt and pepper and nestle it among the potatoes.',
+      'Roast for 35 minutes, until the chicken is cooked through and the potatoes are golden.',
+      'Squeeze over the lemon juice before serving.',
+    ],
+  },
+  {
+    id: 'black-bean-tacos',
+    name: 'Black Bean Tacos',
+    emoji: '🌮',
+    hue: 28,
+    description: 'Smoky, cumin-spiced beans with creamy avocado and a squeeze of lime, on warm corn tortillas.',
+    time: 20,
+    servings: 3,
+    meals: ['lunch', 'dinner'],
+    diets: ['vegetarian', 'vegan', 'gluten-free'],
+    ingredients: [
+      ing('black beans', '1 can (400 g), drained'),
+      ing('corn tortilla', '6 small'),
+      ing('avocado', '1, sliced'),
+      ing('onion', '½ red, finely chopped'),
+      ing('tomato', '1, diced'),
+      ing('lime', '1'),
+      ing('cilantro', 'a handful'),
+      ing('cumin', '1 tsp ground'),
+      staple('olive oil', '1 tbsp'),
+      staple('salt', 'to taste'),
+    ],
+    steps: [
+      'Warm the oil in a pan, add the beans and cumin, and cook for 5 minutes, lightly mashing some of the beans.',
+      'Season with salt and a squeeze of lime.',
+      'Mix the onion, tomato, cilantro and the rest of the lime juice to make a quick salsa.',
+      'Warm the tortillas in a dry pan for 30 seconds per side.',
+      'Fill with beans, avocado and salsa.',
+    ],
+  },
+  {
+    id: 'avocado-toast-egg',
+    name: 'Avocado Toast with Egg',
+    emoji: '🥑',
+    hue: 95,
+    description: 'Crunchy toast, lemony smashed avocado and a jammy egg. Ready before the coffee is.',
+    time: 10,
+    servings: 1,
+    meals: ['breakfast', 'snack'],
+    diets: ['vegetarian'],
+    ingredients: [
+      ing('bread', '2 slices, sourdough if you have it'),
+      ing('avocado', '1 ripe'),
+      ing('egg', '1–2'),
+      ing('lemon', '½'),
+      ing('chili flakes', 'a pinch'),
+      staple('salt', 'a pinch'),
+    ],
+    steps: [
+      'Lower the eggs into boiling water and cook for 6½ minutes, then cool in cold water and peel.',
+      'Meanwhile, toast the bread.',
+      'Mash the avocado with lemon juice and salt.',
+      'Spread on the toast, top with halved eggs and a pinch of chili flakes.',
+    ],
+  },
+  {
+    id: 'greek-salad',
+    name: 'Classic Greek Salad',
+    emoji: '🥗',
+    hue: 140,
+    description: 'Juicy tomatoes, crisp cucumber, briny olives and a slab of feta. No lettuce required.',
+    time: 15,
+    servings: 2,
+    meals: ['lunch'],
+    diets: ['vegetarian', 'gluten-free'],
+    ingredients: [
+      ing('tomato', '3 ripe, cut into wedges'),
+      ing('cucumber', '1, thickly sliced'),
+      ing('red onion', '½, thinly sliced'),
+      ing('feta cheese', '150 g block'),
+      ing('olives', 'a handful of Kalamata'),
+      ing('oregano', '1 tsp dried'),
+      ing('red wine vinegar', '1 tbsp'),
+      staple('olive oil', '3 tbsp'),
+      staple('salt', 'a pinch'),
+    ],
+    steps: [
+      'Combine the tomatoes, cucumber, onion and olives in a bowl.',
+      'Season with salt, then drizzle with vinegar and olive oil.',
+      'Place the feta on top, sprinkle with oregano and finish with a little more oil.',
+    ],
+  },
+  {
+    id: 'garlic-butter-shrimp',
+    name: 'Garlic Butter Shrimp & Zucchini',
+    emoji: '🍤',
+    hue: 18,
+    description: 'Plump shrimp and tender zucchini tossed in lemony garlic butter. Light, fast and full of flavor.',
+    time: 20,
+    servings: 2,
+    meals: ['dinner'],
+    diets: ['gluten-free'],
+    ingredients: [
+      ing('shrimp', '300 g, peeled'),
+      ing('zucchini', '2, sliced into half-moons'),
+      ing('garlic', '4 cloves, minced'),
+      ing('butter', '3 tbsp'),
+      ing('lemon', '1'),
+      ing('parsley', 'a small handful, chopped'),
+      ing('chili flakes', 'a pinch'),
+      staple('olive oil', '1 tbsp'),
+      staple('salt', 'to taste'),
+    ],
+    steps: [
+      'Heat the oil in a large pan over medium-high heat and cook the zucchini for 4 minutes until lightly browned. Remove.',
+      'Melt the butter in the same pan, add the garlic and chili flakes and cook for 30 seconds.',
+      'Add the shrimp and cook for 1–2 minutes per side until pink.',
+      'Return the zucchini, squeeze in the lemon, season and toss with parsley.',
+    ],
+  },
+  {
+    id: 'beef-broccoli',
+    name: 'Beef & Broccoli Stir-fry',
+    emoji: '🥦',
+    hue: 110,
+    description: 'Tender slices of beef and bright broccoli in a glossy ginger-garlic sauce. Better than takeout.',
+    time: 25,
+    servings: 3,
+    meals: ['dinner'],
+    diets: [],
+    ingredients: [
+      ing('beef', '400 g flank or sirloin, thinly sliced'),
+      ing('broccoli', '1 head, in small florets'),
+      ing('soy sauce', '4 tbsp'),
+      ing('garlic', '3 cloves, minced'),
+      ing('ginger', '1 thumb, grated'),
+      ing('honey', '1 tbsp'),
+      ing('cornstarch', '1 tbsp'),
+      ing('rice', 'to serve'),
+      staple('vegetable oil', '2 tbsp'),
+      staple('water', '¼ cup'),
+    ],
+    steps: [
+      'Toss the beef with 1 tbsp soy sauce and the cornstarch.',
+      'Whisk the remaining soy sauce with honey and water to make the sauce.',
+      'Stir-fry the beef in hot oil for 2 minutes until browned. Remove.',
+      'Add the broccoli and a splash of water, cover and steam for 3 minutes.',
+      'Add the garlic and ginger, then the beef and sauce. Toss for 1–2 minutes until glossy.',
+      'Serve over rice.',
+    ],
+  },
+  {
+    id: 'lentil-soup',
+    name: 'Hearty Lentil Soup',
+    emoji: '🥣',
+    hue: 30,
+    description: 'An earthy, warming pot of lentils and vegetables that tastes even better the next day.',
+    time: 40,
+    servings: 4,
+    meals: ['lunch', 'dinner'],
+    diets: ['vegetarian', 'vegan', 'gluten-free'],
+    ingredients: [
+      ing('lentils', '1 cup brown or green, rinsed'),
+      ing('carrot', '2, diced'),
+      ing('celery', '2 stalks, diced'),
+      ing('onion', '1, diced'),
+      ing('garlic', '3 cloves, minced'),
+      ing('tomato', '1 can (400 g) chopped'),
+      ing('cumin', '1 tsp ground'),
+      ing('vegetable broth', '1.2 liters'),
+      staple('olive oil', '2 tbsp'),
+      staple('salt', 'to taste'),
+      staple('black pepper', 'to taste'),
+    ],
+    steps: [
+      'Soften the onion, carrot and celery in olive oil for 8 minutes.',
+      'Add the garlic and cumin and cook for 1 minute.',
+      'Add the lentils, tomatoes and broth. Bring to a boil.',
+      'Simmer for 25–30 minutes until the lentils are tender.',
+      'Season well with salt and pepper. Blend a little for a thicker soup, if you like.',
+    ],
+  },
+  {
+    id: 'hummus-veggie-wrap',
+    name: 'Hummus Veggie Wrap',
+    emoji: '🌯',
+    hue: 75,
+    description: 'A crunchy, colorful wrap that packs well for lunch. Endlessly flexible with whatever veg you have.',
+    time: 10,
+    servings: 2,
+    meals: ['lunch', 'snack'],
+    diets: ['vegetarian', 'vegan'],
+    ingredients: [
+      ing('flour tortilla', '2 large'),
+      ing('hummus', '4 tbsp'),
+      ing('cucumber', '½, cut into sticks'),
+      ing('carrot', '1, grated'),
+      ing('spinach', '2 handfuls'),
+      ing('bell pepper', '1, thinly sliced'),
+    ],
+    steps: [
+      'Spread each tortilla generously with hummus, leaving a border.',
+      'Layer the spinach, carrot, cucumber and pepper down the middle.',
+      'Fold in the sides, roll up tightly and cut in half.',
+    ],
+  },
+  {
+    id: 'tomato-mozzarella-melt',
+    name: 'Tomato Mozzarella Melt',
+    emoji: '🥪',
+    hue: 8,
+    description: 'A grilled cheese with Caprese flavors: gooey mozzarella, ripe tomato and fresh basil.',
+    time: 15,
+    servings: 1,
+    meals: ['lunch', 'snack'],
+    diets: ['vegetarian'],
+    ingredients: [
+      ing('bread', '2 slices'),
+      ing('mozzarella cheese', '80 g, sliced'),
+      ing('tomato', '1, sliced'),
+      ing('basil', 'a few leaves'),
+      ing('butter', '1 tbsp, softened'),
+      staple('salt', 'a pinch'),
+    ],
+    steps: [
+      'Butter the outsides of both bread slices.',
+      'Layer mozzarella, tomato (seasoned with salt) and basil between them.',
+      'Cook in a pan over medium-low heat for 3–4 minutes per side, pressing gently, until golden and melted.',
+    ],
+  },
+  {
+    id: 'peanut-noodles',
+    name: 'Cold Peanut Noodles',
+    emoji: '🥜',
+    hue: 34,
+    description: 'Slurpable noodles in a tangy peanut-lime sauce with crunchy cucumber and carrot.',
+    time: 20,
+    servings: 2,
+    meals: ['lunch', 'dinner'],
+    diets: ['vegetarian', 'vegan'],
+    ingredients: [
+      ing('noodles', '200 g wheat or rice noodles'),
+      ing('peanut butter', '3 tbsp'),
+      ing('soy sauce', '2 tbsp'),
+      ing('lime', '1'),
+      ing('garlic', '1 clove, grated'),
+      ing('maple syrup', '1 tsp'),
+      ing('cucumber', '½, cut into matchsticks'),
+      ing('carrot', '1, cut into matchsticks'),
+      ing('green onion', '2, sliced'),
+      staple('water', '2–3 tbsp warm'),
+    ],
+    steps: [
+      'Cook the noodles according to the packet, then rinse under cold water and drain.',
+      'Whisk the peanut butter, soy sauce, lime juice, garlic, maple syrup and warm water until smooth.',
+      'Toss the noodles with the sauce, cucumber and carrot.',
+      'Top with green onion.',
+    ],
+  },
+  {
+    id: 'sweet-potato-hash',
+    name: 'Sweet Potato & Black Bean Hash',
+    emoji: '🍠',
+    hue: 22,
+    description: 'Crispy, caramelized sweet potato with beans and peppers. Hearty enough for brunch or dinner.',
+    time: 35,
+    servings: 2,
+    meals: ['breakfast', 'dinner'],
+    diets: ['vegetarian', 'vegan', 'gluten-free'],
+    ingredients: [
+      ing('sweet potato', '2 medium, in small cubes'),
+      ing('black beans', '1 can (400 g), drained'),
+      ing('onion', '1, diced'),
+      ing('bell pepper', '1, diced'),
+      ing('cumin', '1 tsp ground'),
+      ing('avocado', '1, to serve'),
+      ing('lime', '½'),
+      staple('olive oil', '2 tbsp'),
+      staple('salt', 'to taste'),
+    ],
+    steps: [
+      'Heat the oil in a large pan and add the sweet potato. Cover and cook for 10 minutes, stirring occasionally.',
+      'Uncover, add the onion and pepper and cook for 8 minutes until everything is browned.',
+      'Stir in the cumin and beans and cook for 3 minutes until hot.',
+      'Season, squeeze over lime and serve with sliced avocado.',
+    ],
+  },
+  {
+    id: 'yogurt-bowl',
+    name: 'Honey Yogurt Fruit Bowl',
+    emoji: '🍓',
+    hue: 345,
+    description: 'Thick yogurt with fresh fruit, a drizzle of honey and a crunch of nuts. Ready in five minutes.',
+    time: 5,
+    servings: 1,
+    meals: ['breakfast', 'snack'],
+    diets: ['vegetarian', 'gluten-free'],
+    ingredients: [
+      ing('yogurt', '1 cup Greek'),
+      ing('banana', '½, sliced'),
+      ing('berries', 'a handful'),
+      ing('honey', '1 tbsp'),
+      ing('almonds', 'a small handful, chopped'),
+    ],
+    steps: [
+      'Spoon the yogurt into a bowl.',
+      'Top with banana, berries and almonds.',
+      'Drizzle with honey.',
+    ],
+  },
+  {
+    id: 'mushroom-risotto',
+    name: 'Mushroom Risotto',
+    emoji: '🍄',
+    hue: 35,
+    description: 'Creamy, savory and worth the stirring. Browned mushrooms and plenty of parmesan.',
+    time: 45,
+    servings: 4,
+    meals: ['dinner'],
+    diets: ['vegetarian', 'gluten-free'],
+    ingredients: [
+      ing('arborio rice', '1½ cups'),
+      ing('mushrooms', '300 g, sliced'),
+      ing('onion', '1, finely chopped'),
+      ing('garlic', '2 cloves, minced'),
+      ing('vegetable broth', '1.2 liters, kept hot'),
+      ing('parmesan cheese', '¾ cup grated'),
+      ing('butter', '2 tbsp'),
+      staple('olive oil', '2 tbsp'),
+      staple('salt', 'to taste'),
+    ],
+    steps: [
+      'Brown the mushrooms in 1 tbsp oil over high heat. Season and set aside.',
+      'Soften the onion in the remaining oil for 5 minutes, then add the garlic.',
+      'Add the rice and stir for 1 minute to toast.',
+      'Add the hot broth a ladle at a time, stirring often and waiting until each addition is absorbed. This takes 18–20 minutes.',
+      'When the rice is creamy and just tender, stir in the mushrooms, butter and parmesan.',
+      'Rest for 2 minutes, then serve.',
+    ],
+  },
+  {
+    id: 'spanish-tortilla',
+    name: 'Spanish Potato Tortilla',
+    emoji: '🥔',
+    hue: 48,
+    description: 'A thick, tender omelette of slow-cooked potatoes and onion. Delicious warm or at room temperature.',
+    time: 40,
+    servings: 4,
+    meals: ['breakfast', 'lunch'],
+    diets: ['vegetarian', 'gluten-free'],
+    ingredients: [
+      ing('potato', '500 g, thinly sliced'),
+      ing('egg', '6 large'),
+      ing('onion', '1, thinly sliced'),
+      staple('olive oil', '½ cup'),
+      staple('salt', '1 tsp'),
+    ],
+    steps: [
+      'Gently cook the potatoes and onion in the olive oil over medium-low heat for 20 minutes until very soft, not browned.',
+      'Drain off most of the oil and save it.',
+      'Beat the eggs with salt in a large bowl, add the potatoes and rest for 5 minutes.',
+      'Heat 1 tbsp of the saved oil in a non-stick pan, pour in the mixture and cook on low for 6–8 minutes.',
+      'Flip onto a plate, slide back into the pan and cook 3–4 minutes more.',
+    ],
+  },
+  {
+    id: 'bean-quesadilla',
+    name: 'Cheesy Bean Quesadillas',
+    emoji: '🧀',
+    hue: 40,
+    description: 'Crisp tortillas, melty cheddar and black beans. A five-ingredient snack that works as dinner too.',
+    time: 15,
+    servings: 2,
+    meals: ['snack', 'lunch'],
+    diets: ['vegetarian'],
+    ingredients: [
+      ing('flour tortilla', '4 medium'),
+      ing('cheddar cheese', '1 cup grated'),
+      ing('black beans', '½ can, drained and lightly mashed'),
+      ing('bell pepper', '½, finely diced'),
+      ing('salsa', 'to serve'),
+    ],
+    steps: [
+      'Spread beans over two tortillas, then scatter over the pepper and cheese.',
+      'Top with the remaining tortillas.',
+      'Cook in a dry pan over medium heat for 2–3 minutes per side until golden and the cheese has melted.',
+      'Cut into wedges and serve with salsa.',
+    ],
+  },
+];
+
+/**
+ * Load recipes. Async so the source can later be swapped for an API
+ * without changing the UI code.
+ */
+async function loadRecipes() {
+  const ids = new Set();
+  for (const r of RECIPES) {
+    if (ids.has(r.id)) throw new Error(`Duplicate recipe id: ${r.id}`);
+    ids.add(r.id);
+  }
+  return RECIPES;
+}
+
+/** Common ingredients offered as quick-add suggestions. */
+const SUGGESTED_INGREDIENTS = [
+  'eggs', 'tomatoes', 'onion', 'garlic', 'rice', 'pasta', 'black beans', 'avocado', 'potatoes', 'spinach',
+];
+
+// ---- src/lib/ingredients.js ----
+// Ingredient normalization and comparison.
+// Turns free-typed text ("Cherry Tomatoes", "eggs ") into comparable keys.
+
+const IRREGULAR = {
+  leaves: 'leaf',
+  loaves: 'loaf',
+  halves: 'half',
+  knives: 'knife',
+  chilies: 'chili',
+  chillies: 'chili',
+  chilli: 'chili',
+  mice: 'mouse',
+};
+
+// Words that end in "s" but aren't plurals.
+const KEEP_AS_IS = new Set([
+  'asparagus', 'couscous', 'hummus', 'molasses', 'swiss', 'grits', 'harissa',
+  'quinoa', 'feta', 'pasta', 'salsa', 'tortilla', 'swiss', 'brussels',
+]);
+
+// Common alternate names mapped to one canonical name.
+const SYNONYMS = {
+  'scallion': 'green onion',
+  'spring onion': 'green onion',
+  'garbanzo': 'chickpea',
+  'garbanzo bean': 'chickpea',
+  'coriander': 'cilantro',
+  'courgette': 'zucchini',
+  'aubergine': 'eggplant',
+  'capsicum': 'bell pepper',
+  'sweet pepper': 'bell pepper',
+  'chili pepper': 'chili',
+  'rocket': 'arugula',
+  'prawn': 'shrimp',
+  'mince': 'ground beef',
+  'minced beef': 'ground beef',
+  'corn kernel': 'corn',
+  'sweetcorn': 'corn',
+  'spaghetti': 'pasta',
+  'penne': 'pasta',
+  'rolled oat': 'oat',
+  'oatmeal': 'oat',
+  'greek yogurt': 'yogurt',
+  'yoghurt': 'yogurt',
+  'cheddar': 'cheddar cheese',
+  'parmesan': 'parmesan cheese',
+  'mozzarella': 'mozzarella cheese',
+};
+
+/** Reduce a single English word to a rough singular form. */
+function singularize(word) {
+  if (word.length <= 3) return word;
+  if (KEEP_AS_IS.has(word)) return word;
+  if (IRREGULAR[word]) return IRREGULAR[word];
+  if (word.endsWith('ies')) return word.slice(0, -3) + 'y';
+  if (word.endsWith('oes')) return word.slice(0, -2);
+  if (/(ches|shes|xes|sses|zes)$/.test(word)) return word.slice(0, -2);
+  if (word.endsWith('ss') || word.endsWith('us') || word.endsWith('is')) return word;
+  if (word.endsWith('s')) return word.slice(0, -1);
+  return word;
+}
+
+/** Normalize an ingredient name into a canonical comparison key. */
+function normalizeIngredient(text) {
+  if (typeof text !== 'string') return '';
+  const words = text
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '') // strip accents
+    .replace(/[-_/]/g, ' ')
+    .replace(/[^a-z\s]/g, '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(singularize);
+  const phrase = words.join(' ');
+  return SYNONYMS[phrase] ?? phrase;
+}
+
+/**
+ * Does the user's ingredient satisfy the recipe's ingredient?
+ * Exact match, or one name is a qualified form of the other with the same
+ * head noun ("cheese" ~ "cheddar cheese", "onion" ~ "red onion"), so that
+ * "rice" does not accidentally match "rice vinegar".
+ */
+function ingredientMatches(userKey, recipeKey) {
+  if (!userKey || !recipeKey) return false;
+  if (userKey === recipeKey) return true;
+  const a = userKey.split(' ');
+  const b = recipeKey.split(' ');
+  if (a[a.length - 1] !== b[b.length - 1]) return false;
+  const [shorter, longer] = a.length <= b.length ? [a, b] : [b, a];
+  return shorter.every((w) => longer.includes(w));
+}
+
+/** Split typed input like "eggs, milk; butter" into separate entries. */
+function splitIngredientInput(text) {
+  return String(text)
+    .split(/[,;\n]/)
+    .map((s) => s.trim().replace(/\s+/g, ' '))
+    .filter((s) => s.length > 0 && s.length <= 40);
+}
+
+// ---- src/lib/matching.js ----
+// Recipe filtering and ranking.
+
+const DEFAULT_FILTERS = Object.freeze({
+  maxTime: 0, // 0 = any
+  diet: 'none', // none | vegetarian | vegan | gluten-free
+  meal: 'any', // any | breakfast | lunch | dinner | snack
+});
+
+function hasActiveFilters(filters) {
+  return (
+    Number(filters.maxTime) > 0 ||
+    filters.diet !== DEFAULT_FILTERS.diet ||
+    filters.meal !== DEFAULT_FILTERS.meal
+  );
+}
+
+/** Does a recipe pass the selected filters? */
+function passesFilters(recipe, filters = DEFAULT_FILTERS) {
+  const maxTime = Number(filters.maxTime) || 0;
+  if (maxTime > 0 && recipe.time > maxTime) return false;
+  if (filters.diet && filters.diet !== 'none' && !recipe.diets.includes(filters.diet)) return false;
+  if (filters.meal && filters.meal !== 'any' && !recipe.meals.includes(filters.meal)) return false;
+  return true;
+}
+
+/**
+ * Compare one recipe against the user's ingredients.
+ * Pantry staples (salt, oil, water…) are assumed and never counted as missing.
+ */
+function matchRecipe(recipe, userIngredients) {
+  const userKeys = userIngredients.map(normalizeIngredient).filter(Boolean);
+  const matched = [];
+  const missing = [];
+  const staples = [];
+  for (const ing of recipe.ingredients) {
+    if (ing.staple) {
+      staples.push(ing);
+      continue;
+    }
+    const key = normalizeIngredient(ing.name);
+    if (userKeys.some((u) => ingredientMatches(u, key))) matched.push(ing);
+    else missing.push(ing);
+  }
+  const total = matched.length + missing.length;
+  return {
+    recipe,
+    matched,
+    missing,
+    staples,
+    matchedCount: matched.length,
+    total,
+    percent: total === 0 ? 0 : Math.round((matched.length / total) * 100),
+  };
+}
+
+function compareMatches(a, b) {
+  return (
+    b.matchedCount - a.matchedCount ||
+    b.percent - a.percent ||
+    a.missing.length - b.missing.length ||
+    a.recipe.time - b.recipe.time ||
+    a.recipe.name.localeCompare(b.recipe.name)
+  );
+}
+
+/**
+ * Filter recipes, then rank by how many of the user's ingredients they use.
+ * Only recipes that use at least one of the user's ingredients are returned.
+ */
+function searchRecipes(recipes, userIngredients, filters = DEFAULT_FILTERS) {
+  if (!userIngredients.length) return [];
+  return recipes
+    .filter((r) => passesFilters(r, filters))
+    .map((r) => matchRecipe(r, userIngredients))
+    .filter((m) => m.matchedCount > 0)
+    .sort(compareMatches);
+}
+
+// ---- src/lib/favorites.js ----
+// Favorites persisted in localStorage, with an in-memory fallback when
+// storage is unavailable (private mode, blocked cookies, sandboxed frames).
+
+const FAVORITES_KEY = 'recipe-picker:favorites:v1';
+
+function getDefaultStorage() {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function createFavoritesStore(storage = getDefaultStorage(), key = FAVORITES_KEY) {
+  let ids = new Set();
+  let persistent = Boolean(storage);
+
+  try {
+    const raw = storage ? storage.getItem(key) : null;
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (Array.isArray(parsed)) ids = new Set(parsed.filter((x) => typeof x === 'string'));
+  } catch {
+    persistent = false;
+  }
+
+  function save() {
+    if (!storage) return;
+    try {
+      storage.setItem(key, JSON.stringify([...ids]));
+      persistent = true;
+    } catch {
+      persistent = false;
+    }
+  }
+
+  return {
+    has: (id) => ids.has(id),
+    list: () => [...ids],
+    count: () => ids.size,
+    isPersistent: () => persistent,
+    /** Toggle a favorite. Returns true if it is now saved. */
+    toggle(id) {
+      if (ids.has(id)) ids.delete(id);
+      else ids.add(id);
+      save();
+      return ids.has(id);
+    },
+  };
+}
+
+// ---- src/app.js ----
+// Recipe Picker UI.
+
+
+
+
+/* ---------- State ---------- */
+
+const state = {
+  recipes: [],
+  loadStatus: 'loading', // loading | ready | error
+  ingredients: [], // display strings as the user typed them
+  filters: { ...DEFAULT_FILTERS },
+  hasSearched: false,
+  results: [],
+  searchError: null,
+  view: 'results', // results | favorites
+};
+
+const favorites = createFavoritesStore();
+
+/* ---------- DOM refs ---------- */
+
+const $ = (sel) => document.querySelector(sel);
+const els = {
+  form: $('#ingredient-form'),
+  input: $('#ingredient-input'),
+  list: $('#ingredient-list'),
+  pantryEmpty: $('#pantry-empty'),
+  pantryCount: $('#pantry-count'),
+  quickAdd: $('#quick-add'),
+  quickAddList: $('#quick-add .suggestions'),
+  time: $('#filter-time'),
+  diet: $('#filter-diet'),
+  meal: $('#filter-meal'),
+  searchBtn: $('#search-btn'),
+  live: $('#live-status'),
+  region: $('#results-region'),
+  tabResults: $('#tab-results'),
+  tabFavorites: $('#tab-favorites'),
+  resultsCount: $('#results-count'),
+  favoritesCount: $('#favorites-count'),
+  panelResults: $('#panel-results'),
+  panelFavorites: $('#panel-favorites'),
+  storageNotice: $('#storage-notice'),
+  dialog: $('#recipe-dialog'),
+  dialogContent: $('#dialog-content'),
+};
+
+/* ---------- Helpers ---------- */
+
+/** Tiny element builder. Children may be strings, nodes, arrays, or null. */
+function h(tag, attrs = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value === false || value == null) continue;
+    if (key === 'class') el.className = value;
+    else if (key === 'style') el.setAttribute('style', value);
+    else if (key.startsWith('on') && typeof value === 'function') el.addEventListener(key.slice(2), value);
+    else if (value === true) el.setAttribute(key, '');
+    else el.setAttribute(key, String(value));
+  }
+  for (const child of children.flat(Infinity)) {
+    if (child == null || child === false) continue;
+    el.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return el;
+}
+
+const HEART_SVG =
+  '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20.5s-7.5-4.6-9.4-9.3C1.3 7.9 3.5 4.5 7 4.5c2 0 3.6 1.1 5 2.9 1.4-1.8 3-2.9 5-2.9 3.5 0 5.7 3.4 4.4 6.7-1.9 4.7-9.4 9.3-9.4 9.3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+
+const DIET_LABELS = { vegetarian: 'Vegetarian', vegan: 'Vegan', 'gluten-free': 'Gluten-free' };
+const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const plural = (n, word, many = word + 's') => `${n} ${n === 1 ? word : many}`;
+
+function formatTime(min) {
+  if (min < 60) return `${min} min`;
+  const hrs = Math.floor(min / 60);
+  const rest = min % 60;
+  return rest ? `${hrs} hr ${rest} min` : `${hrs} hr`;
+}
+
+function dietTags(recipe) {
+  // Vegan implies vegetarian, so don't show both.
+  return recipe.diets
+    .filter((d) => !(d === 'vegetarian' && recipe.diets.includes('vegan')))
+    .map((d) => DIET_LABELS[d] ?? d);
+}
+
+function announce(message) {
+  els.live.textContent = '';
+  // Re-set on the next frame so repeated identical messages are still read.
+  requestAnimationFrame(() => { els.live.textContent = message; });
+}
+
+const isNarrow = () => window.matchMedia('(max-width: 899px)').matches;
+
+/* ---------- Ingredients ---------- */
+
+function addIngredients(text) {
+  const entries = splitIngredientInput(text);
+  if (!entries.length) {
+    announce('Type an ingredient first.');
+    return;
+  }
+  const existing = new Set(state.ingredients.map(normalizeIngredient));
+  const added = [];
+  const skipped = [];
+  for (const entry of entries) {
+    const key = normalizeIngredient(entry);
+    if (!key) continue;
+    if (existing.has(key)) { skipped.push(entry); continue; }
+    existing.add(key);
+    state.ingredients.push(entry.toLowerCase());
+    added.push(entry);
+  }
+  renderPantry();
+  if (added.length) {
+    announce(`Added ${added.join(', ')}.${skipped.length ? ` ${skipped.join(', ')} already in your list.` : ''}`);
+    refreshSearchIfActive();
+  } else if (skipped.length) {
+    announce(`${skipped.join(', ')} ${skipped.length === 1 ? 'is' : 'are'} already in your list.`);
+  }
+}
+
+function removeIngredient(index) {
+  const [removed] = state.ingredients.splice(index, 1);
+  renderPantry();
+  announce(`Removed ${removed}.`);
+  // Keep focus in a sensible place for keyboard users.
+  const buttons = els.list.querySelectorAll('.chip-remove');
+  const next = buttons[Math.min(index, buttons.length - 1)];
+  (next ?? els.input).focus();
+  refreshSearchIfActive();
+}
+
+function renderPantry() {
+  els.list.replaceChildren(
+    ...state.ingredients.map((name, i) =>
+      h('li', { class: 'chip' },
+        h('span', {}, name),
+        h('button', {
+          type: 'button',
+          class: 'chip-remove',
+          'aria-label': `Remove ${name}`,
+          onclick: () => removeIngredient(i),
+        }, '×'),
+      ),
+    ),
+  );
+  const n = state.ingredients.length;
+  els.pantryEmpty.hidden = n > 0;
+  els.list.hidden = n === 0;
+  els.pantryCount.textContent = n ? `(${n})` : '';
+  renderQuickAdd();
+}
+
+function suggestionButtons(limit = 8) {
+  const have = new Set(state.ingredients.map(normalizeIngredient));
+  return SUGGESTED_INGREDIENTS
+    .filter((s) => !have.has(normalizeIngredient(s)))
+    .slice(0, limit)
+    .map((s) =>
+      h('li', {},
+        h('button', {
+          type: 'button',
+          class: 'suggestion',
+          'aria-label': `Add ${s}`,
+          onclick: () => { addIngredients(s); els.input.focus(); },
+        }, `+ ${s}`),
+      ),
+    );
+}
+
+function renderQuickAdd() {
+  const items = suggestionButtons(state.ingredients.length >= 3 ? 5 : 8);
+  els.quickAddList.replaceChildren(...items);
+  els.quickAdd.hidden = items.length === 0;
+}
+
+/* ---------- Search ---------- */
+
+function runSearch() {
+  state.hasSearched = true;
+  state.searchError = null;
+  try {
+    state.results = searchRecipes(state.recipes, state.ingredients, state.filters);
+  } catch (err) {
+    console.error(err);
+    state.results = [];
+    state.searchError = err;
+  }
+  renderResults();
+  renderCounts();
+}
+
+function refreshSearchIfActive() {
+  if (state.hasSearched && state.loadStatus === 'ready') runSearch();
+  else renderFavorites(); // match info on saved cards depends on ingredients
+}
+
+function onSearchClick() {
+  if (state.loadStatus !== 'ready') return;
+  // Include anything still typed in the box.
+  if (els.input.value.trim()) {
+    addIngredients(els.input.value);
+    els.input.value = '';
+  }
+  runSearch();
+  setView('results');
+  if (!state.ingredients.length) announce('Add at least one ingredient to search.');
+  else if (state.searchError) announce('Something went wrong while searching.');
+  else announce(`${plural(state.results.length, 'recipe')} found.`);
+  if (isNarrow()) els.region.focus({ preventScroll: false });
+}
+
+function readFilters() {
+  state.filters = {
+    maxTime: Number(els.time.value) || 0,
+    diet: els.diet.value,
+    meal: els.meal.value,
+  };
+}
+
+function clearFilters() {
+  els.time.value = '0';
+  els.diet.value = 'none';
+  els.meal.value = 'any';
+  readFilters();
+  runSearch();
+  announce(`Filters cleared. ${plural(state.results.length, 'recipe')} found.`);
+  els.searchBtn.focus();
+}
+
+/* ---------- Rendering: cards ---------- */
+
+function visual(recipe, extraClass = '') {
+  return h('div', { class: `visual ${extraClass}`, style: `--h:${recipe.hue ?? 30}`, 'aria-hidden': 'true' },
+    h('span', { class: 'visual-emoji' }, recipe.emoji ?? '🍽️'),
+  );
+}
+
+function favButton(recipe) {
+  const saved = favorites.has(recipe.id);
+  const btn = h('button', {
+    type: 'button',
+    class: 'fav-btn',
+    'data-fav-id': recipe.id,
+    'aria-pressed': String(saved),
+    'aria-label': `Save ${recipe.name}`,
+    title: saved ? 'Remove from saved' : 'Save recipe',
+    onclick: (e) => { e.stopPropagation(); toggleFavorite(recipe.id, e.currentTarget); },
+  });
+  btn.innerHTML = HEART_SVG;
+  return btn;
+}
+
+function matchBlock(match) {
+  if (!match) return null;
+  const { matchedCount, total, percent, missing } = match;
+  return h('div', { class: 'match' },
+    h('div', { class: 'match-line' },
+      h('span', {}, h('strong', {}, `${matchedCount} of ${total}`), ' ingredients'),
+      h('span', { class: 'match-pct' }, `${percent}% match`),
+    ),
+    h('div', {
+      class: 'meter',
+      role: 'meter',
+      'aria-label': 'Ingredient match',
+      'aria-valuemin': '0',
+      'aria-valuemax': String(total),
+      'aria-valuenow': String(matchedCount),
+      'aria-valuetext': `${matchedCount} of ${total} ingredients`,
+    }, h('div', { class: 'meter-fill', style: `width:${percent}%` })),
+    missing.length
+      ? h('p', { class: 'missing' }, h('strong', {}, `Missing ${missing.length}: `), missing.map((i) => i.name).join(', '))
+      : h('p', { class: 'complete' }, '✓ You have everything you need'),
+  );
+}
+
+function recipeCard(recipe, match) {
+  return h('li', {},
+    h('article', { class: 'card' },
+      visual(recipe),
+      favButton(recipe),
+      h('div', { class: 'card-body' },
+        h('div', { class: 'card-meta' },
+          h('span', {}, `⏱ ${formatTime(recipe.time)}`),
+          h('span', {}, recipe.meals.map(capitalize).join(' · ')),
+        ),
+        h('h3', { class: 'card-title' },
+          h('button', {
+            type: 'button',
+            class: 'card-title-btn',
+            'aria-haspopup': 'dialog',
+            onclick: (e) => openRecipe(recipe.id, e.currentTarget),
+          }, recipe.name),
+        ),
+        h('p', { class: 'card-desc' }, recipe.description),
+        dietTags(recipe).length
+          ? h('ul', { class: 'tags', 'aria-label': 'Dietary labels' },
+              dietTags(recipe).map((t) => h('li', { class: 'tag tag-diet' }, t)))
+          : null,
+        matchBlock(match),
+      ),
+    ),
+  );
+}
+
+function stateBox({ icon, title, body, extra = [], variant = '' }) {
+  return h('div', { class: `state ${variant}` },
+    h('div', { class: 'state-icon', 'aria-hidden': 'true' }, icon),
+    h('h2', {}, title),
+    body ? h('p', {}, body) : null,
+    extra,
+  );
+}
+
+function skeletonCards(n = 4) {
+  return h('ul', { class: 'card-grid', 'aria-hidden': 'true' },
+    Array.from({ length: n }, () =>
+      h('li', {},
+        h('div', { class: 'card skeleton' },
+          h('div', { class: 'visual' }),
+          h('div', { class: 'card-body' },
+            h('div', { class: 'skeleton-line w-60' }),
+            h('div', { class: 'skeleton-line w-40' }),
+            h('div', { class: 'skeleton-line' }),
+            h('div', { class: 'skeleton-line w-80' }),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/* ---------- Rendering: panels ---------- */
+
+function filterSummary() {
+  const parts = [];
+  const f = state.filters;
+  if (f.maxTime) parts.push(`under ${formatTime(f.maxTime)}`);
+  if (f.diet !== 'none') parts.push(DIET_LABELS[f.diet].toLowerCase());
+  if (f.meal !== 'any') parts.push(f.meal);
+  return parts.join(', ');
+}
+
+function renderResults() {
+  const panel = els.panelResults;
+
+  if (state.loadStatus === 'loading') {
+    panel.replaceChildren(h('p', { class: 'visually-hidden' }, 'Loading recipes…'), skeletonCards());
+    panel.setAttribute('aria-busy', 'true');
+    return;
+  }
+  panel.removeAttribute('aria-busy');
+
+  if (state.loadStatus === 'error') {
+    panel.replaceChildren(stateBox({
+      icon: '⚠️',
+      variant: 'state-error',
+      title: "We couldn't load the recipes",
+      body: 'Something went wrong while loading the recipe collection. Please try again.',
+      extra: h('button', { type: 'button', class: 'btn btn-primary', onclick: init }, 'Try again'),
+    }));
+    return;
+  }
+
+  if (!state.hasSearched) {
+    panel.replaceChildren(stateBox({
+      icon: '🥕',
+      title: 'Start with what you have',
+      body: 'Add a few ingredients, choose any filters, then press “Find recipes”. We’ll rank recipes by how much of your kitchen they use.',
+    }));
+    return;
+  }
+
+  if (state.searchError) {
+    panel.replaceChildren(stateBox({
+      icon: '⚠️',
+      variant: 'state-error',
+      title: 'Search failed',
+      body: 'Something went wrong while matching recipes. Try again, or remove an unusual ingredient.',
+      extra: h('button', { type: 'button', class: 'btn btn-primary', onclick: runSearch }, 'Try again'),
+    }));
+    return;
+  }
+
+  if (!state.ingredients.length) {
+    panel.replaceChildren(stateBox({
+      icon: '🧺',
+      title: 'Add an ingredient to begin',
+      body: 'Tell us at least one thing in your fridge or pantry. Here are some common ones:',
+      extra: h('ul', { class: 'suggestions' }, suggestionButtons(6)),
+    }));
+    return;
+  }
+
+  if (!state.results.length) {
+    // Only blame the filters if removing them would actually produce results.
+    const filtered = hasActiveFilters(state.filters) &&
+      searchRecipes(state.recipes, state.ingredients, DEFAULT_FILTERS).length > 0;
+    panel.replaceChildren(stateBox({
+      icon: '🍽️',
+      title: filtered ? 'No matches with these filters' : 'No recipes use those ingredients yet',
+      body: filtered
+        ? `None of the recipes that use your ingredients are ${filterSummary()}.`
+        : 'Our starter collection doesn’t include anything with those ingredients. A few things to try:',
+      extra: [
+        filtered
+          ? h('button', { type: 'button', class: 'btn btn-primary', onclick: clearFilters }, 'Clear filters')
+          : null,
+        h('ul', { class: 'tips' },
+          h('li', {}, 'Use simple names, like “cheese” instead of a brand.'),
+          h('li', {}, 'Add a staple or two: eggs, onion, garlic, rice or pasta.'),
+          filtered ? h('li', {}, 'Allow more cooking time or choose “Any meal”.') : null,
+        ),
+        h('ul', { class: 'suggestions' }, suggestionButtons(5)),
+      ],
+    }));
+    return;
+  }
+
+  const summary = filterSummary();
+  panel.replaceChildren(
+    h('p', { class: 'results-summary' },
+      `${plural(state.results.length, 'recipe')} use your ingredients`,
+      summary ? ` (${summary})` : '',
+      '. Best matches first.'),
+    h('ul', { class: 'card-grid' }, state.results.map((m) => recipeCard(m.recipe, m))),
+  );
+}
+
+function renderFavorites() {
+  const panel = els.panelFavorites;
+  if (state.loadStatus !== 'ready') {
+    panel.replaceChildren(state.loadStatus === 'loading' ? skeletonCards(2) : '');
+    return;
+  }
+  const saved = state.recipes.filter((r) => favorites.has(r.id));
+  if (!saved.length) {
+    panel.replaceChildren(stateBox({
+      icon: '♡',
+      title: 'No saved recipes yet',
+      body: 'Tap the heart on any recipe to keep it here. Saved recipes stay on this device, even after you refresh.',
+    }));
+    return;
+  }
+  const withIngredients = state.ingredients.length > 0;
+  panel.replaceChildren(
+    h('p', { class: 'results-summary' },
+      `${plural(saved.length, 'saved recipe')}`,
+      withIngredients ? ', matched against your current ingredients.' : '.'),
+    h('ul', { class: 'card-grid' },
+      saved.map((r) => recipeCard(r, withIngredients ? matchRecipe(r, state.ingredients) : null))),
+  );
+}
+
+function renderCounts() {
+  els.resultsCount.textContent = state.hasSearched && state.ingredients.length ? String(state.results.length) : '';
+  els.favoritesCount.textContent = favorites.count() ? String(favorites.count()) : '';
+  els.storageNotice.hidden = favorites.isPersistent();
+}
+
+/* ---------- Tabs ---------- */
+
+function setView(view, { focusTab = false } = {}) {
+  state.view = view;
+  const isResults = view === 'results';
+  els.tabResults.setAttribute('aria-selected', String(isResults));
+  els.tabFavorites.setAttribute('aria-selected', String(!isResults));
+  els.tabResults.tabIndex = isResults ? 0 : -1;
+  els.tabFavorites.tabIndex = isResults ? -1 : 0;
+  els.panelResults.hidden = !isResults;
+  els.panelFavorites.hidden = isResults;
+  if (!isResults) renderFavorites();
+  if (focusTab) (isResults ? els.tabResults : els.tabFavorites).focus();
+}
+
+function onTabKeydown(e) {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+  e.preventDefault();
+  let next;
+  if (e.key === 'Home') next = 'results';
+  else if (e.key === 'End') next = 'favorites';
+  else next = state.view === 'results' ? 'favorites' : 'results';
+  setView(next, { focusTab: true });
+}
+
+/* ---------- Favorites ---------- */
+
+function toggleFavorite(id, sourceEl) {
+  const recipe = state.recipes.find((r) => r.id === id);
+  const nowSaved = favorites.toggle(id);
+  document.querySelectorAll(`[data-fav-id="${CSS.escape(id)}"]`).forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(nowSaved));
+    if (btn.classList.contains('fav-btn')) btn.title = nowSaved ? 'Remove from saved' : 'Save recipe';
+    else btn.lastChild.textContent = nowSaved ? 'Saved' : 'Save recipe';
+  });
+  renderCounts();
+  announce(nowSaved ? `${recipe?.name ?? 'Recipe'} saved.` : `${recipe?.name ?? 'Recipe'} removed from saved.`);
+
+  // Removing a card from the Saved list: re-render and keep focus nearby.
+  if (state.view === 'favorites' && !nowSaved && !els.dialog.open) {
+    const cards = [...els.panelFavorites.querySelectorAll('.fav-btn')];
+    const idx = cards.indexOf(sourceEl);
+    renderFavorites();
+    const remaining = els.panelFavorites.querySelectorAll('.card-title-btn');
+    (remaining[Math.min(idx, remaining.length - 1)] ?? els.tabFavorites).focus();
+  }
+}
+
+/* ---------- Recipe detail dialog ---------- */
+
+let dialogOpener = null;
+let favoritesDirty = false;
+
+function openRecipe(id, opener) {
+  const recipe = state.recipes.find((r) => r.id === id);
+  if (!recipe) return;
+  dialogOpener = opener ?? null;
+  const hasIngredients = state.ingredients.length > 0;
+  const match = matchRecipe(recipe, state.ingredients);
+  const matchedSet = new Set(match.matched);
+  const saved = favorites.has(id);
+
+  const ingredientItems = recipe.ingredients.map((ing) => {
+    let cls = 'ing-item';
+    let mark = '•';
+    let status = '';
+    if (ing.staple) { cls += ' ing-staple'; mark = '•'; status = ''; }
+    else if (hasIngredients && matchedSet.has(ing)) { cls += ' ing-have'; mark = '✓'; }
+    else if (hasIngredients) { cls += ' ing-missing'; mark = '+'; status = 'missing'; }
+    return h('li', { class: cls },
+      h('span', { class: 'ing-mark', 'aria-hidden': 'true' }, mark),
+      h('span', {},
+        hasIngredients && matchedSet.has(ing) ? h('span', { class: 'visually-hidden' }, 'You have: ') : null,
+        h('span', { class: 'ing-name' }, capitalize(ing.name)),
+        ing.amount ? h('span', { class: 'ing-amount' }, ` (${ing.amount})`) : null,
+        ing.staple ? h('span', { class: 'ing-amount' }, ', pantry staple') : null,
+        status ? h('span', { class: 'ing-status' }, status) : null,
+      ),
+    );
+  });
+
+  const saveBtn = h('button', {
+    type: 'button',
+    class: 'btn btn-ghost',
+    'data-fav-id': id,
+    'aria-pressed': String(saved),
+    onclick: (e) => { toggleFavorite(id, e.currentTarget); favoritesDirty = true; },
+  }, h('span', { 'aria-hidden': 'true' }, '♥ '), h('span', {}, saved ? 'Saved' : 'Save recipe'));
+
+  els.dialogContent.replaceChildren(
+    h('button', { type: 'button', class: 'dialog-close', 'aria-label': 'Close recipe', onclick: () => els.dialog.close() }, '×'),
+    visual(recipe, 'dialog-visual'),
+    h('div', { class: 'dialog-body' },
+      h('div', { class: 'dialog-head' },
+        h('div', { class: 'card-meta' },
+          h('span', {}, `⏱ ${formatTime(recipe.time)}`),
+          h('span', {}, `Serves ${recipe.servings}`),
+          h('span', {}, recipe.meals.map(capitalize).join(' · ')),
+        ),
+        h('h2', { id: 'dialog-title' }, recipe.name),
+        h('p', { class: 'card-desc' }, recipe.description),
+        dietTags(recipe).length
+          ? h('ul', { class: 'tags', 'aria-label': 'Dietary labels' }, dietTags(recipe).map((t) => h('li', { class: 'tag tag-diet' }, t)))
+          : null,
+      ),
+      hasIngredients ? matchBlock(match) : null,
+      h('div', { class: 'dialog-actions' }, saveBtn),
+      h('div', { class: 'dialog-cols' },
+        h('section', { 'aria-labelledby': 'ing-heading' },
+          h('h3', { id: 'ing-heading' }, 'Ingredients'),
+          h('ul', { class: 'ing-list' }, ingredientItems),
+          hasIngredients ? h('p', { class: 'legend' }, '✓ you have it · + missing · • pantry staple') : null,
+        ),
+        h('section', { 'aria-labelledby': 'steps-heading' },
+          h('h3', { id: 'steps-heading' }, 'Method'),
+          h('ol', { class: 'steps' }, recipe.steps.map((s) => h('li', {}, h('span', {}, s)))),
+        ),
+      ),
+    ),
+  );
+
+  favoritesDirty = false;
+  if (typeof els.dialog.showModal === 'function') els.dialog.showModal();
+  else els.dialog.setAttribute('open', '');
+  els.dialog.scrollTop = 0;
+  els.dialog.querySelector('.dialog-close').focus();
+}
+
+function onDialogClose() {
+  if (favoritesDirty && state.view === 'favorites') {
+    renderFavorites();
+    favoritesDirty = false;
+    if (dialogOpener && !document.contains(dialogOpener)) {
+      dialogOpener = els.panelFavorites.querySelector('.card-title-btn') ?? els.tabFavorites;
+    }
+  }
+  if (dialogOpener && document.contains(dialogOpener)) dialogOpener.focus();
+  dialogOpener = null;
+}
+
+/* ---------- Wiring ---------- */
+
+function bindEvents() {
+  els.form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    addIngredients(els.input.value);
+    els.input.value = '';
+    els.input.focus();
+  });
+
+  // Backspace in an empty box removes the last ingredient.
+  els.input.addEventListener('keydown', (e) => {
+    if (e.key === 'Backspace' && !els.input.value && state.ingredients.length) {
+      const removed = state.ingredients.pop();
+      renderPantry();
+      announce(`Removed ${removed}.`);
+      refreshSearchIfActive();
+    }
+  });
+
+  for (const select of [els.time, els.diet, els.meal]) {
+    select.addEventListener('change', () => {
+      readFilters();
+      if (state.hasSearched && state.loadStatus === 'ready') {
+        runSearch();
+        announce(`${plural(state.results.length, 'recipe')} found.`);
+      }
+    });
+  }
+
+  els.searchBtn.addEventListener('click', onSearchClick);
+  els.tabResults.addEventListener('click', () => setView('results'));
+  els.tabFavorites.addEventListener('click', () => setView('favorites'));
+  els.tabResults.addEventListener('keydown', onTabKeydown);
+  els.tabFavorites.addEventListener('keydown', onTabKeydown);
+
+  els.dialog.addEventListener('close', onDialogClose);
+  // Click on the backdrop closes the dialog.
+  els.dialog.addEventListener('click', (e) => {
+    if (e.target === els.dialog) els.dialog.close();
+  });
+}
+
+async function init() {
+  state.loadStatus = 'loading';
+  els.searchBtn.disabled = true;
+  renderResults();
+  renderFavorites();
+  try {
+    state.recipes = await loadRecipes();
+    state.loadStatus = 'ready';
+  } catch (err) {
+    console.error(err);
+    state.loadStatus = 'error';
+  }
+  els.searchBtn.disabled = state.loadStatus !== 'ready';
+  if (state.hasSearched && state.loadStatus === 'ready') runSearch();
+  else renderResults();
+  renderFavorites();
+  renderCounts();
+}
+
+/** Offline support when served over http(s); skipped for file:// and sandboxed previews. */
+function registerServiceWorker() {
+  // Only the built app (npm run build sets data-build) caches itself, so dev edits never go stale.
+  if (!document.documentElement.dataset.build) return;
+  if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => { /* not available here; app still works online */ });
+  });
+}
+
+bindEvents();
+readFilters();
+renderPantry();
+init();
+registerServiceWorker();
+})();
+</script>
+</body>
+</html>
